@@ -27,7 +27,7 @@
     "bootstrap": "^5.3.3",
     "file-saver-es": "^2.0.5",
     "leaflet": "^1.9.4",
-    "leaflet.markercluster": "^1.5.3",
+    "leaflet.markercluster": "^2.0.0",
     "luxon": "^3.5.0",
     "remeda": "^2.25.0",
     "rxjs": "^7.8.2",
