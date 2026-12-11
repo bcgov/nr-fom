@@ -1,5 +1,5 @@
 import { DateTimeUtil } from '@api-core/dateTimeUtil';
-import { DataService, mapToEntity } from '@core';
+import { DataService } from '@core';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PinoLogger } from 'nestjs-pino';
@@ -47,36 +47,54 @@ export class ForestClientService extends DataService<ForestClient, Repository<Fo
    */
   async batchClientDataRefresh(): Promise<void> {
     this.logger.info(`Starting batch data refreshing on ${DateTimeUtil.nowBC()} for app_fom.forest_client records...`);
-    let fetchedData: Array<ClientAppIntegrationResponse> = [];
-    let currentPage = 0;
-    let totalRecordsCount = 0;
+    const pageSize = this.configService.get("fcApiBatchSearchPageSize");
+    let fetchedCount = 0;
+    let writtenCount = 0;
 
-    do {
-      fetchedData = await this.clientAppIntegrationService.fetchClientNonIndividuals(
-        currentPage, 
-        this.configService.get("fcApiBatchSearchPageSize"),
+    for (let currentPage = 0; ; currentPage++) {
+      const fetchedData = await this.clientAppIntegrationService.fetchClientNonIndividuals(
+        currentPage,
+        pageSize,
         ClientAppIntegrationService.SORT_BY_CLIENT_NUMBER
       );
-      fetchedData.forEach(async (item) => {
-        let entity = await this.repository.findOne({ where: { id: item.id } })
-        if (!entity) {
-          entity = mapToEntity(item, new ForestClient());
-          entity.createUser = USER_SYSTEM;
-        }
-        else {
-          entity.revisionCount++;
-          entity.updateUser = USER_SYSTEM;
-          entity.updateTimestamp = new Date();
-        }
+      if (!fetchedData?.length) {
+        break;
+      }
+      fetchedCount += fetchedData.length;
+      // Awaited per page: the batch runner calls process.exit() as soon as this method resolves,
+      // so any write still in flight would be silently dropped (the newest, highest-numbered clients).
+      writtenCount += await this.upsertClientPage(fetchedData);
+    }
 
-        // Insert or Update to app_fom.forest_client table using TypeORM-"upsert".
-        await this.repository.upsert(entity, ["id"]);
-      });
+    this.logger.info(`Completed batch data refreshing: fetched ${fetchedCount}, written ${writtenCount}, on ${DateTimeUtil.nowBC()}`);
+    if (writtenCount !== fetchedCount) {
+      throw new Error(`Forest client refresh wrote ${writtenCount} of ${fetchedCount} fetched records.`);
+    }
+  }
 
-      totalRecordsCount+=fetchedData.length;
-      currentPage++;
-    } while(fetchedData.length > 0)
-    this.logger.info(`Completed batch data refreshing for total counts: ${totalRecordsCount}, on ${DateTimeUtil.nowBC()}`);
+  /**
+   * Inserts or updates one page of clients in a single statement and returns the number of rows written.
+   * New rows get create_user SYSTEM; existing rows keep their create audit columns and get name,
+   * update audit columns and revision_count bumped. Duplicate client numbers within a page are
+   * collapsed (last wins), since Postgres rejects an ON CONFLICT statement touching a row twice.
+   */
+  private async upsertClientPage(clients: ClientAppIntegrationResponse[]): Promise<number> {
+    const byId = new Map<string, string>();
+    clients.forEach(client => byId.set(client.id, client.name));
+
+    const result = await this.repository.query(
+      `INSERT INTO app_fom.forest_client (forest_client_number, name, create_user)
+       SELECT id, name, $3 FROM unnest($1::varchar[], $2::varchar[]) AS page(id, name)
+       ON CONFLICT (forest_client_number) DO UPDATE
+         SET name = EXCLUDED.name,
+             update_user = $3,
+             update_timestamp = now(),
+             revision_count = app_fom.forest_client.revision_count + 1
+       RETURNING forest_client_number`,
+      [[...byId.keys()], [...byId.values()], USER_SYSTEM]
+    );
+    // Duplicates collapsed above still count as written for the fetched-vs-written check.
+    return result.length + (clients.length - byId.size);
   }
 
   convertEntity(entity: ForestClient):ForestClientResponse {
