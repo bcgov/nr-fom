@@ -6,7 +6,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { AppConfigService } from '@src/app/modules/app-config/app-config.provider';
 import { PinoLogger } from 'nestjs-pino';
-import { DataSource, FindOneOptions, Repository } from 'typeorm';
+import { USER_SYSTEM } from '@src/app-constants';
+import { DataSource, Repository } from 'typeorm';
 
 describe('ForestClientService', () => {
   let service: ForestClientService;
@@ -29,50 +30,117 @@ describe('ForestClientService', () => {
   });
 
   describe('batchClientDataRefresh', () => {
-    let repositoryFindOneSpy;
-    let repositoryUpsertSpy;
-    let fetchClientNonIndividualsSpy;
-    let configServiceGetPageSizeSpy;
+    let repositoryQuerySpy: jest.SpyInstance;
+    let fetchClientNonIndividualsSpy: jest.SpyInstance;
     const PAGE_SIZE_DEFAULT = 1000;
+
+    // Echo back one RETURNING row per client in the statement, like Postgres does.
+    const echoRows = (_sql: string, params: unknown[]) =>
+      Promise.resolve((params[0] as string[]).map(id => ({ forest_client_number: id })));
+
     beforeEach(async () => {
-      repositoryFindOneSpy = jest.spyOn(repository, 'findOne');
-      repositoryUpsertSpy = jest.spyOn(repository, 'upsert');
+      repositoryQuerySpy = jest.spyOn(repository, 'query').mockImplementation(echoRows as never);
       fetchClientNonIndividualsSpy = jest.spyOn(clientAppIntegrationService, 'fetchClientNonIndividuals');
-      configServiceGetPageSizeSpy = jest.spyOn(configService, 'get');
+      jest.spyOn(configService, 'get').mockReturnValue(PAGE_SIZE_DEFAULT);
     });
 
-    it('Should end data refreshing when no data fetched from Client API.', async () => {
-      fetchClientNonIndividualsSpy.mockResolvedValue([] as ClientAppIntegrationResponse[]);
-      const called_with_first_page = 0;
-      configServiceGetPageSizeSpy.mockReturnValue(PAGE_SIZE_DEFAULT)
+    it('stops after the first page and writes nothing when the Client API returns no data', async () => {
+      fetchClientNonIndividualsSpy.mockResolvedValue([]);
+
       await service.batchClientDataRefresh();
-      expect(fetchClientNonIndividualsSpy).toHaveBeenCalled();
-      // Expect function fetched the first page.
+
+      expect(fetchClientNonIndividualsSpy).toHaveBeenCalledTimes(1);
       expect(fetchClientNonIndividualsSpy).toHaveBeenCalledWith(
-        called_with_first_page, 
-        PAGE_SIZE_DEFAULT,
-        ClientAppIntegrationService.SORT_BY_CLIENT_NUMBER
+        0, PAGE_SIZE_DEFAULT, ClientAppIntegrationService.SORT_BY_CLIENT_NUMBER
       );
-      // Expect function did not fetch the second page.
-      expect(fetchClientNonIndividualsSpy).not.toHaveBeenCalledWith(
-        called_with_first_page + 1, 
-        PAGE_SIZE_DEFAULT,
-        ClientAppIntegrationService.SORT_BY_CLIENT_NUMBER
-      );
+      expect(repositoryQuerySpy).not.toHaveBeenCalled();
     });
 
-    it('Should do data refresh when data returns and end data refreshing when subsequent call having no data fetched from Client API.', async () => {
-      // Make fetching calls for max length times.
-      const stopAtPage = sampleClientAppIntegrationResponseList.length; // Note, API starts at "page" 0.
+    it('stops when the Client API resolves null for a page', async () => {
+      fetchClientNonIndividualsSpy.mockResolvedValue(null);
+
+      await service.batchClientDataRefresh();
+
+      expect(fetchClientNonIndividualsSpy).toHaveBeenCalledTimes(1);
+      expect(repositoryQuerySpy).not.toHaveBeenCalled();
+    });
+
+    it('writes each page with one statement carrying every client number and name', async () => {
+      const stopAtPage = sampleClientAppIntegrationResponseList.length;
       fetchClientNonIndividualsSpy.mockImplementation(
         (page, pageSize, sortedColumn) => mockFetchClientNonIndividualsStopAtPage(stopAtPage, page, pageSize, sortedColumn)
       );
-      configServiceGetPageSizeSpy.mockReturnValue(PAGE_SIZE_DEFAULT)
+
       await service.batchClientDataRefresh();
-      expect(fetchClientNonIndividualsSpy).toHaveBeenCalled();
+
       expect(fetchClientNonIndividualsSpy).toHaveBeenCalledTimes(stopAtPage + 1);
-      expect(repositoryUpsertSpy).toHaveBeenCalled();
-      expect(repositoryUpsertSpy).toHaveBeenCalledTimes(1*stopAtPage);
+      expect(repositoryQuerySpy).toHaveBeenCalledTimes(stopAtPage);
+      sampleClientAppIntegrationResponseList.forEach((client, i) => {
+        const [sql, params] = repositoryQuerySpy.mock.calls[i];
+        expect(sql).toContain('ON CONFLICT (forest_client_number) DO UPDATE');
+        expect(params).toEqual([[client.id], [client.name], USER_SYSTEM]);
+      });
+    });
+
+    it('does not resolve, or fetch the next page, until the current page is written', async () => {
+      // Regression: writes were fire-and-forget, so process.exit() after this method dropped the last pages.
+      fetchClientNonIndividualsSpy.mockImplementation(
+        (page, pageSize, sortedColumn) => mockFetchClientNonIndividualsStopAtPage(1, page, pageSize, sortedColumn)
+      );
+      let releaseWrite: (rows: unknown[]) => void = () => undefined;
+      repositoryQuerySpy.mockImplementation(() => new Promise(resolve => { releaseWrite = resolve; }));
+
+      let finished = false;
+      const run = service.batchClientDataRefresh().then(() => { finished = true; });
+      await new Promise(resolve => setImmediate(resolve));
+
+      expect(repositoryQuerySpy).toHaveBeenCalledTimes(1);
+      expect(fetchClientNonIndividualsSpy).toHaveBeenCalledTimes(1);
+      expect(finished).toBe(false);
+
+      releaseWrite([{ forest_client_number: sampleClientAppIntegrationResponseList[0].id }]);
+      await run;
+
+      expect(finished).toBe(true);
+      expect(fetchClientNonIndividualsSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('rejects and stops fetching when a page write fails', async () => {
+      fetchClientNonIndividualsSpy.mockImplementation(
+        (page, pageSize, sortedColumn) => mockFetchClientNonIndividualsStopAtPage(3, page, pageSize, sortedColumn)
+      );
+      repositoryQuerySpy.mockRejectedValueOnce(new Error('connection terminated'));
+
+      await expect(service.batchClientDataRefresh()).rejects.toThrow('connection terminated');
+      expect(fetchClientNonIndividualsSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects when the Client API call fails (e.g. expired API key)', async () => {
+      fetchClientNonIndividualsSpy.mockRejectedValue(new Error('Request failed with status code 401'));
+
+      await expect(service.batchClientDataRefresh()).rejects.toThrow('401');
+      expect(repositoryQuerySpy).not.toHaveBeenCalled();
+    });
+
+    it('rejects when fewer rows are written than were fetched', async () => {
+      fetchClientNonIndividualsSpy.mockImplementation(
+        (page, pageSize, sortedColumn) => mockFetchClientNonIndividualsStopAtPage(2, page, pageSize, sortedColumn)
+      );
+      repositoryQuerySpy.mockResolvedValueOnce([]);
+
+      await expect(service.batchClientDataRefresh()).rejects.toThrow('wrote 1 of 2');
+    });
+
+    it('collapses duplicate client numbers within a page (last name wins) and still completes', async () => {
+      const [first, second] = sampleClientAppIntegrationResponseList;
+      fetchClientNonIndividualsSpy
+        .mockResolvedValueOnce([first, second, { ...first, name: 'RENAMED' }])
+        .mockResolvedValueOnce([]);
+
+      await service.batchClientDataRefresh();
+
+      expect(repositoryQuerySpy).toHaveBeenCalledTimes(1);
+      expect(repositoryQuerySpy.mock.calls[0][1]).toEqual([[first.id, second.id], ['RENAMED', second.name], USER_SYSTEM]);
     });
 
   });
@@ -96,11 +164,8 @@ async function mockFetchClientNonIndividualsStopAtPage(
 }
 
 class ForestClientRepositoryFake {
-  public findOne(options: FindOneOptions<ForestClient>): Promise<ForestClient | null> {
-    return null;
-  }
-  public upsert(): void {
-    // This is intentional for empty body.
+  public query(): Promise<unknown[]> {
+    return Promise.resolve([]);
   }
 }
 
