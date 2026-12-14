@@ -262,6 +262,7 @@ objects:
       name: ${NAME}-${ZONE}-work-flow-state-change-batch
     spec:
       concurrencyPolicy: Replace
+      suspend: true # Suspended: triggered by GitHub Actions (.github/workflows/batch-workflow-state-change.yml)
       schedule: "${CRON_MINUTES} 8 * * * " # Run daily at 8:xx AM UTC
       jobTemplate:
         spec:
@@ -343,6 +344,7 @@ objects:
       name: ${NAME}-${ZONE}-fc-client-data-refresh-batch
     spec:
       concurrencyPolicy: Replace
+      suspend: true # Suspended: triggered by GitHub Actions (.github/workflows/batch-forest-client-refresh.yml)
       schedule: "${CRON_MINUTES} 10 * * * " # Run daily at 10:xx AM UTC
       jobTemplate:
         spec:

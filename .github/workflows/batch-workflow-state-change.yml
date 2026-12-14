@@ -1,0 +1,46 @@
+name: Batch - Workflow State Change
+
+on:
+  schedule:
+    # Daily at 07:30 UTC (early enough to absorb GitHub schedule jitter before 09:45/09:55 cache refreshes)
+    - cron: "30 7 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  run:
+    name: Run (${{ matrix.environment }})
+    environment: ${{ matrix.environment }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        environment: [test, prod]
+    steps:
+      - name: Run Workflow State Change Batch
+        uses: bcgov/actions-openshift/oc-runner@4f90febac02688f457ab02f1b596aa069a118280 # v0.13.0
+        with:
+          oc_namespace: ${{ vars.OC_NAMESPACE }}
+          oc_server: ${{ vars.OC_SERVER }}
+          oc_token: ${{ secrets.OC_TOKEN }}
+          cronjob: fom-${{ matrix.environment }}-work-flow-state-change-batch
+          timeout: 15m
+
+  notify:
+    name: Notify Failure
+    needs: [run]
+    if: always() && contains(needs.*.result, 'failure')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Notify Owners on Failure
+        uses: bcgov/actions/workflow-notifier@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          title: "Batch Failure: Workflow State Change"
