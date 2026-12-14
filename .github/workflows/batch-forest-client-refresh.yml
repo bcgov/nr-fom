@@ -44,3 +44,4 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           title: "Batch Failure: Forest Client Data Refresh"
+          notify_codeowners: never
