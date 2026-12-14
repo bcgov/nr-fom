@@ -105,6 +105,10 @@ jobs:
           parameters: -p ZONE=${{ inputs.target }}
           triggers: ${{ inputs.triggers }}
 
+      - name: Warn on partial Forest Client API Secret config
+        if: ${{ (env.HAS_CLIENT_API_TOKEN == 'true') != (vars.CLIENT_API_BASE_URL != '') }}
+        run: echo "::warning::Skipping Forest Client API Secret sync because only one of secrets.CLIENT_API_TOKEN or vars.CLIENT_API_BASE_URL is set."
+
       - name: Forest Client API Secret
         if: ${{ env.HAS_CLIENT_API_TOKEN == 'true' && vars.CLIENT_API_BASE_URL != '' }}
         uses: bcgov/actions-openshift/deployer@4f90febac02688f457ab02f1b596aa069a118280 # v0.13.0
