@@ -52,6 +52,7 @@ jobs:
     uses: ./.github/workflows/.deploy.yml
     with:
       batch_client_rfsh_api_tkn_op_secret_name: fom-client-app-api
+      client_api_base_url: "https://nr-forest-client-api-prod.api.gov.bc.ca/"
       client_api_client_id: "74EF984C-59F86D8A7A7"
       environment: prod
       tag: ${{ github.event.release.tag_name }}
