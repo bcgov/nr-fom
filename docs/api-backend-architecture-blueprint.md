@@ -684,14 +684,20 @@ Two mechanisms, running on different clocks:
 
 These run in **every** replica (`REPLICA_COUNT` defaults to 3 in the manifest), which is correct here because each replica has its own in-process cache.
 
-### OpenShift `CronJob` objects
+### OpenShift `CronJob` templates (triggered by GitHub Actions)
 
-| Job | Schedule (UTC) | Container args |
-|---|---|---|
-| `work-flow-state-change-batch` | `${CRON_MINUTES} 8 * * *` | `["-batchWorkflowStateChange"]` |
-| `fc-client-data-refresh-batch` | `${CRON_MINUTES} 10 * * *` | `["-batchForestClientDataRefresh"]` |
+Both `CronJob` objects in `api/openshift.deploy.yml` are deployed with `suspend: true` so OpenShift does not run them on its own clock (cluster-only `CronJob`s fail silently with poor log visibility). Instead, GitHub Actions scheduled workflows invoke them in `test` and `prod` via `bcgov/actions-openshift/oc-runner` and report failures via `bcgov/actions/workflow-notifier`:
 
-Each runs the same image as a one-shot pod that exits when done. The ordering — state change at 08:xx, caches at 09:45/09:55, client refresh at 10:xx — is deliberate; see §8.
+| Job | Workflow | Schedule (UTC) | Container args |
+|---|---|---|---|
+| `work-flow-state-change-batch` | `.github/workflows/batch-workflow-state-change.yml` | `30 7 * * *` | `["-batchWorkflowStateChange"]` |
+| `fc-client-data-refresh-batch` | `.github/workflows/batch-forest-client-refresh.yml` | `15 10 * * *` | `["-batchForestClientDataRefresh"]` |
+
+Each runs the same image as a one-shot pod that exits when done. The workflow-state job runs at 07:30 UTC to absorb GitHub `schedule:` jitter ahead of the 09:45/09:55 in-process cache refreshes; see §8.
+
+Manual runs:
+- **GitHub Actions (recommended):** **Actions → Batch - Workflow State Change** (or **Batch - Forest Client Data Refresh**) → **Run workflow**, or via CLI: `gh workflow run batch-workflow-state-change.yml` / `gh workflow run batch-forest-client-refresh.yml`.
+- **OpenShift directly:** `oc create job manual-run --from=cronjob/fom-<test|prod>-<work-flow-state-change-batch|fc-client-data-refresh-batch>`.
 
 ---
 
