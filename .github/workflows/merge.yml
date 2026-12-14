@@ -55,6 +55,7 @@ jobs:
     uses: ./.github/workflows/.deploy.yml
     with:
       batch_client_rfsh_api_tkn_op_secret_name: fom-demo-client-app-api
+      client_api_base_url: "https://nr-forest-client-api-test.api.gov.bc.ca/"
       client_api_client_id: "864B4BFC-59F86D8A7A7"
       db_testdata: true
       environment: test
