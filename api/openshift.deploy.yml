@@ -262,7 +262,11 @@ objects:
       name: ${NAME}-${ZONE}-work-flow-state-change-batch
     spec:
       concurrencyPolicy: Replace
-      suspend: true # Suspended: triggered by GitHub Actions (.github/workflows/batch-workflow-state-change.yml)
+      # Suspended: OpenShift CronJobs fail silently; GitHub Actions schedules and monitors this job
+      # (.github/workflows/batch-workflow-state-change.yml).
+      # Manual run: GitHub Actions -> "Batch - Workflow State Change" -> Run workflow
+      #   (or: gh workflow run batch-workflow-state-change.yml / oc create job manual-wf --from=cronjob/fom-<env>-work-flow-state-change-batch)
+      suspend: true
       schedule: "${CRON_MINUTES} 8 * * * " # Run daily at 8:xx AM UTC
       jobTemplate:
         spec:
@@ -344,7 +348,11 @@ objects:
       name: ${NAME}-${ZONE}-fc-client-data-refresh-batch
     spec:
       concurrencyPolicy: Replace
-      suspend: true # Suspended: triggered by GitHub Actions (.github/workflows/batch-forest-client-refresh.yml)
+      # Suspended: OpenShift CronJobs fail silently; GitHub Actions schedules and monitors this job
+      # (.github/workflows/batch-forest-client-refresh.yml).
+      # Manual run: GitHub Actions -> "Batch - Forest Client Data Refresh" -> Run workflow
+      #   (or: gh workflow run batch-forest-client-refresh.yml / oc create job manual-fc --from=cronjob/fom-<env>-fc-client-data-refresh-batch)
+      suspend: true
       schedule: "${CRON_MINUTES} 10 * * * " # Run daily at 10:xx AM UTC
       jobTemplate:
         spec:
