@@ -58,6 +58,8 @@ jobs:
   init:
     name: Init
     environment: ${{ inputs.environment }}
+    env:
+      HAS_CLIENT_API_TOKEN: ${{ secrets.CLIENT_API_TOKEN != '' }}
     outputs:
       tag: ${{ steps.vars.outputs.tag }}
       url: ${{ steps.vars.outputs.url }}
@@ -101,6 +103,21 @@ jobs:
           file: openshift.init.yml
           overwrite: false
           parameters: -p ZONE=${{ inputs.target }}
+          triggers: ${{ inputs.triggers }}
+
+      - name: Forest Client API Secret
+        if: ${{ env.HAS_CLIENT_API_TOKEN == 'true' && vars.CLIENT_API_BASE_URL != '' }}
+        uses: bcgov/actions-openshift/deployer@4f90febac02688f457ab02f1b596aa069a118280 # v0.13.0
+        with:
+          oc_namespace: ${{ vars.OC_NAMESPACE }}
+          oc_server: ${{ vars.OC_SERVER }}
+          oc_token: ${{ secrets.OC_TOKEN }}
+          file: openshift.client-api-secret.yml
+          overwrite: true
+          parameters: >-
+            -p SECRET_NAME=${{ inputs.batch_client_rfsh_api_tkn_op_secret_name }}
+            -p CLIENT_API_BASE_URL=${{ vars.CLIENT_API_BASE_URL }}
+            -p CLIENT_API_TOKEN=${{ secrets.CLIENT_API_TOKEN }}
           triggers: ${{ inputs.triggers }}
 
   deploy:

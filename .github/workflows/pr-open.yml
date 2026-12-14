@@ -70,10 +70,13 @@ jobs:
       email_notify: nonexistent@gov.bc.ca  # lower environment fake email address to send
       replica_count: 1
       triggers: |
+        .github/workflows/.deploy.yml
         admin/
         api/
         db/
         libs/
+        openshift.client-api-secret.yml
+        openshift.init.yml
         public/
         package.json
         package-lock.json
