@@ -11,6 +11,14 @@ on:
         description: OP secret name for CLIENT API Token
         default: fom-client-app-api
         type: string
+      client_api_base_url:
+        description: Forest Client API base URL (defaults to PROD)
+        default: "https://nr-forest-client-api-prod.api.gov.bc.ca/"
+        type: string
+      client_api_client_id:
+        description: Forest Client API consumer Client ID (non-secret metadata)
+        default: ""
+        type: string
       db_testdata:
         description: Load test data into the database
         default: false
@@ -101,6 +109,22 @@ jobs:
           file: openshift.init.yml
           overwrite: false
           parameters: -p ZONE=${{ inputs.target }}
+          triggers: ${{ inputs.triggers }}
+
+      - name: Forest Client API Secret
+        if: ${{ inputs.environment != '' }}
+        uses: bcgov/actions-openshift/deployer@4f90febac02688f457ab02f1b596aa069a118280 # v0.13.0
+        with:
+          oc_namespace: ${{ vars.OC_NAMESPACE }}
+          oc_server: ${{ vars.OC_SERVER }}
+          oc_token: ${{ secrets.OC_TOKEN }}
+          file: openshift.client-api-secret.yml
+          overwrite: true
+          parameters: >-
+            -p SECRET_NAME=${{ inputs.batch_client_rfsh_api_tkn_op_secret_name }}
+            -p CLIENT_API_BASE_URL=${{ inputs.client_api_base_url }}
+            -p CLIENT_API_TOKEN=${{ secrets.CLIENT_API_TOKEN }}
+            -p CLIENT_API_CLIENT_ID=${{ inputs.client_api_client_id }}
           triggers: ${{ inputs.triggers }}
 
   deploy:
