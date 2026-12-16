@@ -49,7 +49,7 @@ jobs:
               package-lock.json
     steps:
       - uses: actions/checkout@v7
-      - uses: bcgov/actions/builder@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+      - uses: bcgov/actions/builder@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
           package: ${{ matrix.package }}
           context: ${{ matrix.build_context }}
@@ -119,7 +119,7 @@ jobs:
     timeout-minutes: 1
     steps:
       - name: PR Results
-        uses: bcgov/actions/workflow-results@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+        uses: bcgov/actions/workflow-results@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
           needs: ${{ toJson(needs) }}
           title: 'PR Results'
