@@ -21,7 +21,7 @@ jobs:
     if: (! github.event.pull_request.draft)
     runs-on: ubuntu-26.04
     steps:
-      - uses: bcgov/actions/test-and-analyse@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+      - uses: bcgov/actions/test-and-analyse@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
           commands: |
             cd .. && npm ci --ignore-scripts && cd -
@@ -35,7 +35,7 @@ jobs:
     if: (! github.event.pull_request.draft)
     runs-on: ubuntu-26.04
     steps:
-      - uses: bcgov/actions/test-and-analyse@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+      - uses: bcgov/actions/test-and-analyse@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
           commands: |
             cd .. && npm ci --ignore-scripts && cd -
@@ -52,7 +52,7 @@ jobs:
     if: (! github.event.pull_request.draft)
     runs-on: ubuntu-26.04
     steps:
-      - uses: bcgov/actions/test-and-analyse@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+      - uses: bcgov/actions/test-and-analyse@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
           commands: |
             cd .. && npm ci --ignore-scripts && cd -
@@ -80,7 +80,7 @@ jobs:
     if: (! github.event.pull_request.draft)
     runs-on: ubuntu-26.04
     steps:
-      - uses: bcgov/actions/test-and-analyse@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+      - uses: bcgov/actions/test-and-analyse@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
           commands: |
             cd .. && npm ci --ignore-scripts && cd -
@@ -144,7 +144,7 @@ jobs:
 
       - name: Check triggers
         if: github.event_name == 'pull_request'
-        uses: bcgov/actions/diff-triggers@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+        uses: bcgov/actions/diff-triggers@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         id: diff
         with:
           triggers: |
@@ -226,7 +226,7 @@ jobs:
     timeout-minutes: 1
     steps:
       - name: Analysis Results
-        uses: bcgov/actions/workflow-results@32a9fac5afe745cca5b5ea52daf84261eaadf4b4 # v0.17.1
+        uses: bcgov/actions/workflow-results@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
           needs: ${{ toJson(needs) }}
           title: 'Analysis Results'
