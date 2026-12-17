@@ -24,7 +24,7 @@ parameters:
     required: true
   - name: URL
     description: Deployment URL, e.g. fom-123.apps.silver.devops.gov.bc.ca or fom.nrs.gov.bc.ca
-    required: false
+    required: true
   - name: CPU_REQUEST
     value: 20m
   - name: MEMORY_REQUEST
