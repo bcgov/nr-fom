@@ -162,24 +162,6 @@ objects:
           targetPort: 4200
       selector:
         deployment: ${NAME}-${ZONE}-${COMPONENT}
-  - apiVersion: route.openshift.io/v1
-    kind: Route
-    metadata:
-      labels:
-        app: ${NAME}-${ZONE}
-      name: ${NAME}-${ZONE}-${COMPONENT}
-    spec:
-      host: ${URL}
-      path: /${COMPONENT}
-      port:
-        targetPort: 4200-tcp
-      to:
-        kind: Service
-        name: ${NAME}-${ZONE}-${COMPONENT}
-        weight: 100
-      tls:
-        termination: edge
-        insecureEdgeTerminationPolicy: Redirect
   - kind: PersistentVolumeClaim
     apiVersion: v1
     metadata:

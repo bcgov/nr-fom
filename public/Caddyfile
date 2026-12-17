@@ -29,6 +29,15 @@
 		# For connect-src (Content-Security-Policy): add "*" if testing locally, will also need to bypass CORS in the API.
 	}
 
+	# Proxy /admin and /api to their internal Services so a single OpenShift Route serves the app.
+	handle /admin* {
+		reverse_proxy {$ADMIN_UPSTREAM:localhost:4200}
+	}
+
+	handle /api* {
+		reverse_proxy {$API_UPSTREAM:localhost:3333}
+	}
+
 	# 'handle_path' does the match of the path and stripping the matched prefix out.
 	handle_path /public/* {
 		try_files {path} {path}/ {file} /index.html
