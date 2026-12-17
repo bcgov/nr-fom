@@ -19,20 +19,28 @@
 	# If 'root' directive is used, it has to be before other directives such as 'try_files'.
 	root * /dist
 
-	header {
-		# allow caching for 5 minutes, for refreshing after deployments.
-		Cache-Control "public, max-age=300"
+	# Proxy /admin and /api to their internal Services so a single OpenShift Route serves the app.
+	handle /admin* {
+		reverse_proxy {$ADMIN_UPSTREAM:localhost:4200}
+	}
 
-		# Multi-lines for header's Content-Security-Policy won't work, it has to be enclosed in double quote as one line.
-		Content-Security-Policy "connect-src 'self' https://*.gov.bc.ca http://*.gov.bc.ca;form-action 'self';img-src 'self' https://server.arcgisonline.com data: https://services.arcgisonline.com data: https://maps.gov.bc.ca https://openmaps.gov.bc.ca;default-src 'self';base-uri 'self';block-all-mixed-content;font-src 'self' https: data:;frame-ancestors 'self';object-src 'none';script-src 'self';style-src 'self' https: 'unsafe-inline';upgrade-insecure-requests;"
-
-		# For connect-src (Content-Security-Policy): add "*" if testing locally, will also need to bypass CORS in the API.
+	handle /api* {
+		reverse_proxy {$API_UPSTREAM:localhost:3333}
 	}
 
 	# 'handle_path' does the match of the path and stripping the matched prefix out.
 	handle_path /public/* {
-		try_files {path} {path}/ {file} /index.html
-	}
+		header {
+			# allow caching for 5 minutes, for refreshing after deployments.
+			Cache-Control "public, max-age=300"
 
-	file_server
+			# Multi-lines for header's Content-Security-Policy won't work, it has to be enclosed in double quote as one line.
+			Content-Security-Policy "connect-src 'self' https://*.gov.bc.ca http://*.gov.bc.ca;form-action 'self';img-src 'self' https://server.arcgisonline.com data: https://services.arcgisonline.com data: https://maps.gov.bc.ca https://openmaps.gov.bc.ca;default-src 'self';base-uri 'self';block-all-mixed-content;font-src 'self' https: data:;frame-ancestors 'self';object-src 'none';script-src 'self';style-src 'self' https: 'unsafe-inline';upgrade-insecure-requests;"
+
+			# For connect-src (Content-Security-Policy): add "*" if testing locally, will also need to bypass CORS in the API.
+		}
+
+		try_files {path} {path}/ {file} /index.html
+		file_server
+	}
 }
