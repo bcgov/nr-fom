@@ -171,6 +171,21 @@ jobs:
             ${{ matrix.parameters }}
           triggers: ${{ inputs.triggers }}
 
+      # PROD Route is managed by cert-keeper.yml so release deploys do not overwrite its TLS cert.
+      - name: Deploy non-PROD Route
+        if: ${{ matrix.name == 'public' && inputs.target != 'prod' }}
+        uses: bcgov/actions-openshift/deployer@3005fc32a76ba3751ea3ab29e3fb731cafbeb40e # v1.0.0
+        with:
+          file: public/openshift.route.yml
+          oc_namespace: ${{ vars.OC_NAMESPACE }}
+          oc_server: ${{ vars.OC_SERVER }}
+          oc_token: ${{ secrets.OC_TOKEN }}
+          overwrite: true
+          parameters: >-
+            -p ZONE=${{ inputs.target }}
+            -p URL=${{ needs.init.outputs.url }}
+          triggers: ${{ inputs.triggers }}
+
   notify:
     name: Notify Failure
     needs: [init, deploy]

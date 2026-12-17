@@ -1,0 +1,55 @@
+name: Cert Keeper
+
+# Manages the PROD vanity Route (fom.nrs.gov.bc.ca) via bcgov/actions-openshift/cert-keeper
+# using the SwissSign certificate stored in TLS_* GitHub secrets (workflow_dispatch).
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: true = validate PEMs and check Route only, false = apply"
+        required: true
+        type: choice
+        default: "true"
+        options:
+          - "true"
+          - "false"
+
+concurrency:
+  group: cert-keeper
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  cert-keeper:
+    name: Cert Keeper (dry_run=${{ inputs.dry_run }})
+    environment: prod
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Install certificate on vanity Route
+        uses: bcgov/actions-openshift/cert-keeper@3005fc32a76ba3751ea3ab29e3fb731cafbeb40e # v1.0.0
+        with:
+          hostname: ${{ vars.VANITY_HOST }}
+          route_name: fom-prod-public
+          target_service: fom-prod-public
+          annotations: |
+            haproxy.router.openshift.io/timeout=120s
+          tls_certificate: ${{ secrets.TLS_CERTIFICATE }}
+          tls_private_key: ${{ secrets.TLS_PRIVATE_KEY }}
+          tls_ca_certificate: ${{ secrets.TLS_CA_CERTIFICATE }}
+          dry_run: ${{ inputs.dry_run }}
+          oc_namespace: ${{ vars.OC_NAMESPACE }}
+          oc_server: ${{ vars.OC_SERVER }}
+          oc_token: ${{ secrets.OC_TOKEN }}
+
+      - name: Notify on failure
+        if: failure() && inputs.dry_run == 'false'
+        uses: bcgov/actions/workflow-notifier@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
+        with:
+          title: "Cert Keeper failed"
+          notify_codeowners: "never"
