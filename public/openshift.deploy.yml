@@ -26,7 +26,7 @@ parameters:
     description: Deployment URL, e.g. fom-123.apps.silver.devops.gov.bc.ca or fom.nrs.gov.bc.ca
     required: true
   - name: ROUTE_HOST
-    description: Default cluster Route host (e.g. fom-prod.apps.silver.devops.gov.bc.ca); PROD vanity Route is managed by cert-keeper
+    description: Default cluster Route host (e.g. fom-prod.apps.silver.devops.gov.bc.ca)
     required: true
   - name: CPU_REQUEST
     value: 20m
@@ -176,7 +176,6 @@ objects:
         haproxy.router.openshift.io/timeout: 120s # (Fix 611 - /bcgw-extract long time response in prod)
     spec:
       # Default cluster Route; Caddy proxies /admin* and /api* internally and redirects / to /public/.
-      # PROD vanity Route (fom-prod-public-vanity -> fom.nrs.gov.bc.ca) is managed by cert-keeper.yml.
       host: ${ROUTE_HOST}
       to:
         kind: Service
