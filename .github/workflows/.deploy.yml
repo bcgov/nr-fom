@@ -69,6 +69,7 @@ jobs:
     outputs:
       tag: ${{ steps.vars.outputs.tag }}
       url: ${{ steps.vars.outputs.url }}
+      cluster_url: ${{ steps.vars.outputs.cluster_url }}
       triggered: ${{ steps.openshift-init.outputs.triggered }}
     runs-on: ubuntu-26.04
     steps:
@@ -85,18 +86,22 @@ jobs:
             echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
           fi
 
-          if [ ! -z "${{ inputs.url }}" ]; then
+          if [ '${{ github.event_name }}' == 'pull_request' ]; then
+            cluster_url="fom-$(( ${{ inputs.target }} % 50 )).apps.silver.devops.gov.bc.ca"
+          else
+            cluster_url="fom-${{ inputs.target }}.apps.silver.devops.gov.bc.ca"
+          fi
+          echo "cluster_url=${cluster_url}"
+          echo "cluster_url=${cluster_url}" >> "$GITHUB_OUTPUT"
+
+          if [ -n "${{ inputs.url }}" ]; then
             echo "Using URL parameter"
             echo "url=${{ inputs.url }}"
             echo "url=${{ inputs.url }}" >> "$GITHUB_OUTPUT"
-          elif [ '${{ github.event_name }}' == 'pull_request' ]; then
-            echo "Creating URL from inputs.target (= github.event.number) mod 50"
-            echo "url=fom-$(( ${{ inputs.target }} % 50 )).apps.silver.devops.gov.bc.ca"
-            echo "url=fom-$(( ${{ inputs.target }} % 50 )).apps.silver.devops.gov.bc.ca" >> "$GITHUB_OUTPUT"
           else
-            echo "Creating URL from inputs.target"
-            echo "url=fom-${{ inputs.target }}.apps.silver.devops.gov.bc.ca"
-            echo "url=fom-${{ inputs.target }}.apps.silver.devops.gov.bc.ca" >> "$GITHUB_OUTPUT"
+            echo "Using cluster URL"
+            echo "url=${cluster_url}"
+            echo "url=${cluster_url}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: OpenShift Init
@@ -168,23 +173,8 @@ jobs:
             -p URL=${{ needs.init.outputs.url }}
             ${{ matrix.name != 'db' && format('-p REPLICA_COUNT={0}', inputs.replica_count) || '' }}
             ${{ matrix.name == 'api' && format('-p KEYCLOAK_ISSUER_URI={0} -p KEYCLOAK_CLIENT_ID={1}', vars.KEYCLOAK_ISSUER_URI, vars.KEYCLOAK_CLIENT_ID) || '' }}
+            ${{ matrix.name == 'public' && format('-p ROUTE_HOST={0}', needs.init.outputs.cluster_url) || '' }}
             ${{ matrix.parameters }}
-          triggers: ${{ inputs.triggers }}
-
-      # Deploy default cluster Route (fom-<zone>.apps.silver.devops.gov.bc.ca).
-      # PROD vanity Route (fom-prod-public-vanity -> fom.nrs.gov.bc.ca) is managed by cert-keeper.yml.
-      - name: Deploy default Route
-        if: ${{ matrix.name == 'public' }}
-        uses: bcgov/actions-openshift/deployer@3005fc32a76ba3751ea3ab29e3fb731cafbeb40e # v1.0.0
-        with:
-          file: public/openshift.route.yml
-          oc_namespace: ${{ vars.OC_NAMESPACE }}
-          oc_server: ${{ vars.OC_SERVER }}
-          oc_token: ${{ secrets.OC_TOKEN }}
-          overwrite: true
-          parameters: >-
-            -p ZONE=${{ inputs.target }}
-            -p URL=${{ inputs.target == 'prod' && 'fom-prod.apps.silver.devops.gov.bc.ca' || needs.init.outputs.url }}
           triggers: ${{ inputs.triggers }}
 
   notify:
