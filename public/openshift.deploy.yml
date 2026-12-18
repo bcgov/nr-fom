@@ -58,7 +58,7 @@ objects:
     data:
       env.js: |-
         window.localStorage.setItem('fom_environment_name', '${ZONE}');
-        window.localStorage.setItem('fom_api_base_url', 'https://${URL}');
+        window.localStorage.setItem('fom_api_base_url', window.location.origin);
     metadata:
       name: ${NAME}-${ZONE}-${COMPONENT}
   - apiVersion: apps/v1
